@@ -1,6 +1,7 @@
 #include "main_window.hpp"
 #include "about_dialog.hpp"
 #include "canvas.hpp"
+#include "config.hpp"
 #include "export_dialog.hpp"
 #include "hist_dock.hpp"
 #include "icon_registry.hpp"
@@ -75,7 +76,10 @@ void main_window::setup_ui()
 
     resize(1440, 900); // 默认窗口尺寸(图像分析工作区;用户可再调)
     // 右侧 dock 初始宽度:表格列多,过窄会大面积省略表头与数据
-    resizeDocks({ index_dock_, info_dock_, hist_dock_ }, { 560, 560, 560 }, Qt::Horizontal);
+    resizeDocks({ index_dock_, info_dock_, hist_dock_ }, { 640, 640, 640 }, Qt::Horizontal);
+    // 上次关闭时最大化 → 启动恢复(隐藏期只置状态,show() 时生效且保留还原尺寸)
+    if (core::config::global()->get<bool>("ui.maximized"))
+        setWindowState(windowState() | Qt::WindowMaximized);
     // 禁掉主窗口默认的右键菜单(显隐 toolbar/dock;不需要)
     setContextMenuPolicy(Qt::NoContextMenu);
 }
@@ -199,6 +203,18 @@ void main_window::on_about()
 {
     about_dialog dlg { this };
     dlg.exec();
+}
+
+void main_window::closeEvent(QCloseEvent* event)
+{
+    // 关闭时写回实际最大化状态(有变化才写,避免每次退出都落盘)
+    auto* cfg = core::config::global();
+    const bool maximized = isMaximized();
+    if (cfg && cfg->get<bool>("ui.maximized") != maximized) {
+        if (auto r = cfg->set<bool>("ui.maximized", maximized); !r)
+            common::log_warn("failed to save ui.maximized: {}", r.error());
+    }
+    QMainWindow::closeEvent(event);
 }
 
 }

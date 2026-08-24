@@ -283,10 +283,12 @@ void register_builtin_settings(settings_registry& reg)
            "maximum number of recent file entries to keep")
         .range(1, 100);
 
-    // ── 界面(需重启:翻译在启动时装配)────────────────────────────────
+    // ── 界面(language 需重启:翻译在启动时装配)──────────────────────
     reg.add<std::string>("ui.language", "en", "UI language: en | zh_CN")
         .one_of({ "en", "zh_CN" })
         .restart_required();
+    // maximized 仅在启动时读取、关闭时写回,运行期无需重启生效
+    reg.add<bool>("ui.maximized", false, "maximize the main window on startup");
 
     // ── 渲染(立即生效,canvas 每帧快照读取)──────────────────────────
     reg.add<std::string>("pseudocolor.colormap", "jet",

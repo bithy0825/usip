@@ -7,6 +7,8 @@
 #include "event.hpp"
 #include "ui_protocol.hpp"
 
+class QCloseEvent;
+
 namespace usip::ui {
 
 class menu_bar;
@@ -50,6 +52,9 @@ private:
     // Export:高级导出对话框;About:关于对话框
     void on_export();
     void on_about();
+
+    // 关闭:记忆最大化状态(下次启动恢复;app 析构时随 dirty 落盘)
+    void closeEvent(QCloseEvent* event) override;
 
     // 默认截图基名(无扩展名):<源目录>/<stem>_screenshot;无文档 → 图片目录/usip_screenshot
     [[nodiscard]] auto screenshot_default_base() const -> QString;
