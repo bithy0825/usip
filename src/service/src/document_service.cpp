@@ -10,6 +10,7 @@
 #include "logger.hpp"
 #include "tiff.hpp"
 #include "tiff_loader.hpp"
+#include "utility.hpp"
 
 namespace usip::service {
 
@@ -255,7 +256,7 @@ void document_service::on_document_close_requested(const cbuspp::value<cuuidpp::
     docs_.erase(it);
     std::erase(open_order_, *value);
 
-    common::log_info("document closed: '{}'", path.string());
+    common::log_info("document closed: '{}'", common::path_to_utf8(path));
 
     // 先广播清理(订阅方按 uuid 对账自己的资源),再切换显示(若有剩余)
     bus_.post<core::event::document_closed>(cbuspp::value<cuuidpp::uuid> { *value })
@@ -284,6 +285,8 @@ void document_service::on_document_switch_requested(const cbuspp::value<cuuidpp:
             cbuspp::value<std::shared_ptr<core::document>> { it->second })
         .with_trace_id(core::event::trace_id::document_service)
         .sync();
+    common::log_debug("document switched: '{}'",
+        common::path_to_utf8(it->second->info.path));
 }
 
 void document_service::on_page_switch_requested(const cbuspp::value<cuuidpp::uuid>& value)
@@ -308,6 +311,8 @@ void document_service::on_page_switch_requested(const cbuspp::value<cuuidpp::uui
             cbuspp::value<std::shared_ptr<core::document>> { doc_it->second })
         .with_trace_id(core::event::trace_id::document_service)
         .sync();
+    common::log_debug("page switched: {} (doc '{}')", value->to_string(),
+        common::path_to_utf8(doc_it->second->info.path.filename()));
 }
 
 void document_service::on_file_selected(const cbuspp::value<std::filesystem::path>& value)
@@ -319,7 +324,8 @@ void document_service::on_file_selected(const cbuspp::value<std::filesystem::pat
     if (const auto dup = std::ranges::find_if(docs_,
             [&path](const auto& kv) { return kv.second->info.path == path; });
         dup != docs_.end()) {
-        common::log_info("document is already open: '{}'; switching to it", path.string());
+        common::log_info("document is already open: '{}'; switching to it",
+            common::path_to_utf8(path));
         bus_.post<core::event::document_switch>(
                 cbuspp::value<std::shared_ptr<core::document>> { dup->second })
             .with_trace_id(core::event::trace_id::document_service)
@@ -336,7 +342,7 @@ void document_service::on_file_selected(const cbuspp::value<std::filesystem::pat
     auto loaded = io::load_tiff(path);
     if (!loaded) [[unlikely]] {
         auto err = loaded.error();
-        common::log_error("failed to load '{}': {}", path.string(), err);
+        common::log_error("failed to load '{}': {}", common::path_to_utf8(path), err);
         post_error(err);
         return;
     }
@@ -359,7 +365,7 @@ void document_service::on_file_selected(const cbuspp::value<std::filesystem::pat
             auto err = common::error::make(common::errc::unsupported,
                 "page {} has no native QImage format (klass {}, format {})", i,
                 std::to_underlying(pinfo.klass), std::to_underlying(pinfo.format));
-            common::log_error("failed to wrap '{}': {}", path.string(), err);
+            common::log_error("failed to wrap '{}': {}", common::path_to_utf8(path), err);
             post_error(err);
             return;
         }
@@ -369,7 +375,7 @@ void document_service::on_file_selected(const cbuspp::value<std::filesystem::pat
             auto err = common::error::make(common::errc::internal,
                 "page {} pixel slice overflows buffer ({} > {})", i, slice_end,
                 pixels->size());
-            common::log_error("failed to wrap '{}': {}", path.string(), err);
+            common::log_error("failed to wrap '{}': {}", common::path_to_utf8(path), err);
             post_error(err);
             return;
         }
@@ -417,7 +423,7 @@ void document_service::on_file_selected(const cbuspp::value<std::filesystem::pat
     const auto& stored = docs_.emplace(doc_id, std::move(doc)).first->second; // owning ptr
     open_order_.push_back(doc_id); // 打开顺序:关闭当前文档后据此选剩余项
 
-    common::log_info("document ready: '{}' ({} pages)", path.string(),
+    common::log_info("document ready: '{}' ({} pages)", common::path_to_utf8(path),
         stored->info.pages.size());
 
     // 共享所有权拷贝:订阅方(canvas 等)持 weak_ptr 引用,控制块常驻 docs_

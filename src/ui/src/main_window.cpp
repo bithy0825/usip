@@ -17,6 +17,7 @@
 #include <QAction>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QMessageBox>
 #include <QStandardPaths>
 
 #include <format>
@@ -84,6 +85,7 @@ void main_window::setup_subscriptions()
     bus_.on<core::event::document_ready>().call(*this, &main_window::on_document_ready);
     bus_.on<core::event::document_switch>().call(*this, &main_window::on_document_switch);
     bus_.on<core::event::document_closed>().call(*this, &main_window::on_document_closed);
+    bus_.on<core::event::error_occurred>().call(*this, &main_window::on_error_occurred);
 }
 
 void main_window::setup_connections()
@@ -163,6 +165,7 @@ void main_window::on_save_screenshot_as()
 void main_window::save_screenshot_to(const QString& path)
 {
     if (grab().toImage().save(path, "PNG")) {
+        common::log_info("screenshot saved: '{}'", path.toUtf8().toStdString());
         bus_.post<core::event::status_message>(cbuspp::value<std::string> {
                                                    std::format("Screenshot saved: {}",
                                                        path.toUtf8().toStdString()) })
@@ -171,7 +174,19 @@ void main_window::save_screenshot_to(const QString& path)
     }
     auto err = common::error::make(common::errc::io, "failed to save screenshot: {}",
         path.toUtf8().toStdString());
+    common::log_error("{}", err);
     bus_.post<core::event::error_occurred>(cbuspp::value<common::error&> { err }).sync();
+}
+
+void main_window::on_error_occurred(const cbuspp::value<common::error&>& value)
+{
+    if (error_box_open_)
+        return; // 弹窗期再发的错误仅入日志(发布点已记录),不连环弹
+    error_box_open_ = true;
+    QMessageBox::critical(this, tr("Error"),
+        QString::fromUtf8(value->message().data(),
+            static_cast<qsizetype>(value->message().size())));
+    error_box_open_ = false;
 }
 
 void main_window::on_export()

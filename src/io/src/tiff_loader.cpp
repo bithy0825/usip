@@ -7,6 +7,7 @@
 #include <tiffio.h>
 
 #include "logger.hpp"
+#include "utility.hpp"
 
 namespace usip::io {
 namespace {
@@ -237,11 +238,13 @@ auto tiff_reader::open(const std::filesystem::path& path) -> result<tiff_reader>
 {
     std::error_code ec;
     if (!std::filesystem::exists(path, ec))
-        return common::fail(common::errc::not_found, "file not found: {}", path.string());
+        return common::fail(common::errc::not_found, "file not found: {}",
+            common::path_to_utf8(path));
 
     const auto magic = read_magic(path);
     if (!magic.is_tiff)
-        return common::fail(common::errc::parse, "not a TIFF file: {}", path.string());
+        return common::fail(common::errc::parse, "not a TIFF file: {}",
+            common::path_to_utf8(path));
 
 #ifdef _WIN32
     TIFF* tif = TIFFOpenW(path.c_str(), "r");
@@ -249,7 +252,8 @@ auto tiff_reader::open(const std::filesystem::path& path) -> result<tiff_reader>
     TIFF* tif = TIFFOpen(path.string().c_str(), "r");
 #endif
     if (!tif)
-        return common::fail(common::errc::parse, "cannot open TIFF: {}", path.string());
+        return common::fail(common::errc::parse, "cannot open TIFF: {}",
+            common::path_to_utf8(path));
 
     auto reader = tiff_reader { };
     reader.tif_ = tif;
@@ -388,7 +392,7 @@ auto tiff_reader::open(const std::filesystem::path& path) -> result<tiff_reader>
 
     if (reader.info_.pages.empty())
         return common::fail(common::errc::unsupported,
-            "no decodable pages in TIFF: {}", path.string());
+            "no decodable pages in TIFF: {}", common::path_to_utf8(path));
 
     // 第二轮判定:匿名文件,以聚合特征定案(抽样页全过才置位)
     if (need_facts) {

@@ -1,8 +1,8 @@
 # ==============================================================================
 # app — 主可执行程序
 # ==============================================================================
-# add_executable(usip WIN32)  # 发布时启用 WIN32(隐藏控制台窗口)
-add_executable(usip)
+add_executable(usip WIN32)  # 发布时启用 WIN32(隐藏控制台窗口)
+# add_executable(usip)
 
 target_sources(usip
     PRIVATE

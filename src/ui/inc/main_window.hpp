@@ -42,6 +42,8 @@ private:
     void on_document_switch(const cbuspp::value<std::shared_ptr<core::document>>& value);
     // 关闭当前文档(Close 菜单):请求服务端释放;被关即当前 → 解除跟踪
     void on_document_closed(const cbuspp::value<cuuidpp::uuid>& value);
+    // 错误兜底:模态提示框(状态栏同时显示;弹窗期再发的错误仅入日志,不连环弹)
+    void on_error_occurred(const cbuspp::value<common::error&>& value);
     // Save:主窗口截图直存默认路径(首个未占用名);Save As:同图弹框选径
     void on_save_screenshot();
     void on_save_screenshot_as();
@@ -66,6 +68,7 @@ private:
     status_bar* status_bar_ { nullptr };
 
     std::weak_ptr<core::document> doc_ { }; // 激活文档(非拥有,实体在 service)
+    bool error_box_open_ { false }; // 错误提示框在位(嵌套错误抑制)
 };
 
 }

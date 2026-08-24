@@ -104,7 +104,7 @@ void top_tool_bar::setup_ui()
             bus_.post<core::event::pseudocolor_colormap_changed>(cbuspp::value<core::colormap_type> { action->data().value<core::colormap_type>() }).sync();
             if (auto r = core::config::global()->set("pseudocolor.colormap", std::string { name });
                 !r) {
-                common::log_warn("set pseudocolor.colormap failed: {}", r.error());
+                common::log_warn("config: failed to set pseudocolor.colormap: {}", r.error());
                 return;
             }
         });

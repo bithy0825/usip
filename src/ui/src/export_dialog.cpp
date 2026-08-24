@@ -26,6 +26,7 @@
 #include "colormap.hpp"
 #include "config.hpp"
 #include "event.hpp"
+#include "logger.hpp"
 #include "utility.hpp"
 
 namespace usip::ui {
@@ -116,6 +117,7 @@ void export_dialog::do_export()
     const bool screenshot = content == content_type::canvas_screenshot;
 
     if (!screenshot && !doc_) { // 数据导出须先开文档
+        common::log_warn("export rejected: no document is open");
         QMessageBox::warning(this, tr("Export"), tr("No document is open."));
         return;
     }
@@ -161,6 +163,7 @@ void export_dialog::do_export()
             images.push_back(page_image(*page));
     }
     if (images.empty() || std::ranges::all_of(images, &QImage::isNull)) {
+        common::log_warn("export rejected: nothing to export ('{}')", path.toUtf8().toStdString());
         QMessageBox::warning(this, tr("Export"), tr("Nothing to export."));
         return;
     }
@@ -205,6 +208,7 @@ void export_dialog::do_export()
         }
     }
 
+    common::log_info("exported: '{}' ({} image(s))", path.toUtf8().toStdString(), images.size());
     bus_.post<core::event::status_message>(
             cbuspp::value<std::string> {
                 std::format("Exported: {}", path.toUtf8().toStdString()) })
@@ -243,6 +247,7 @@ void export_dialog::save_tiff(const QString& path, const std::vector<QImage>& im
 {
     TIFF* tif = TIFFOpenW(path.toStdWString().c_str(), "w");
     if (!tif) {
+        common::log_error("export: failed to create TIFF file: '{}'", path.toUtf8().toStdString());
         QMessageBox::warning(this, tr("Export"), tr("Failed to create TIFF file."));
         return;
     }
@@ -274,8 +279,10 @@ void export_dialog::save_tiff(const QString& path, const std::vector<QImage>& im
 
 void export_dialog::save_raster(const QString& path, const QImage& image, const char* format)
 {
-    if (!image.save(path, format))
+    if (!image.save(path, format)) {
+        common::log_error("export: failed to save {}: '{}'", format, path.toUtf8().toStdString());
         QMessageBox::warning(nullptr, tr("Export"), tr("Failed to save: %1").arg(path));
+    }
 }
 
 void export_dialog::save_svg(const QString& path, const QImage& image)

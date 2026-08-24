@@ -13,6 +13,9 @@ application::application() = default;
 
 application::~application()
 {
+    if (logger_)
+        common::log_info("usip shutting down");
+
     ui_.reset(); // UI 先销毁:可能取消 bus 订阅、可能写日志
 
     if (service_) {
@@ -108,6 +111,7 @@ auto application::init(int& argc, char** argv) -> result<>
         translator_ = std::make_unique<QTranslator>();
         if (translator_->load(QString::fromStdString(common::path_to_utf8(qm)))) {
             QCoreApplication::installTranslator(translator_.get());
+            common::log_info("translation loaded: zh_CN");
         } else {
             common::log_warn("failed to load translation: {}", common::path_to_utf8(qm));
             translator_.reset();
@@ -124,7 +128,7 @@ auto application::init(int& argc, char** argv) -> result<>
         return std::unexpected(std::move(r).error());
 
     common::log_info("usip started (config: {}, executor workers: {})",
-        config_path.string(), executor_->thread_count());
+        common::path_to_utf8(config_path), executor_->thread_count());
     return { };
 }
 

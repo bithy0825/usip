@@ -247,7 +247,7 @@ void register_builtin_settings(settings_registry& reg)
     // ── 日志(立即生效)────────────────────────────────────────────
     reg.add<std::string>("log.level", "info", "log level")
         .one_of({ "trace", "debug", "info", "warn", "err", "critical", "off" });
-    reg.add<std::string>("log.pattern", "[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] [%s:%#] %v",
+    reg.add<std::string>("log.pattern", "[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] [t:%t] [%s:%#] %v",
         "log output pattern (spdlog pattern syntax)");
     reg.add<bool>("log.to_console", true, "enable console log output");
     reg.add<bool>("log.to_file", true, "enable file log output");

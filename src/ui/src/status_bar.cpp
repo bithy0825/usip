@@ -1,6 +1,7 @@
 #include "status_bar.hpp"
 
 #include <QLabel>
+#include <QTimer>
 
 namespace usip::ui {
 
@@ -20,6 +21,9 @@ void status_bar::setup_ui()
 
     pixel_ = new QLabel(this); // 右下常驻:光标像素取样
     addPermanentWidget(pixel_);
+
+    revert_timer_ = new QTimer(this); // 会话期临时消息的回落倒计时
+    revert_timer_->setSingleShot(true);
 }
 
 void status_bar::setup_subscriptions()
@@ -29,7 +33,7 @@ void status_bar::setup_subscriptions()
     bus_.on<core::event::status_message>().call(*this, &status_bar::on_status_message);
     bus_.on<core::event::error_occurred>().call(*this, &status_bar::on_error_occurred);
 
-    // 工具会话提示(左下,含快捷键;申请即显示,驳回路径紧接 canceled 清除)
+    // 工具会话提示(左下,含快捷键;申请即显示,驳回路径紧接 canceled 回落)
     bus_.on<core::event::rectangle_draw_requested>().call([this] {
         on_tool_session_started(tr("Rectangle: Drag to draw | Shift: Square | 1-4: "
                                    "Union/Intersect/Difference/Xor | Right-click: Undo | "
@@ -58,7 +62,11 @@ void status_bar::setup_subscriptions()
     bus_.on<core::event::tool_session_ended>().call(*this, &status_bar::on_tool_session_ended);
 }
 
-void status_bar::setup_connections() { }
+void status_bar::setup_connections()
+{
+    // 回落倒计时:临时消息驻留结束 → 回到基线(新消息会重启倒计时,天然抑制竞态)
+    connect(revert_timer_, &QTimer::timeout, this, [this] { show_baseline(); });
+}
 
 void status_bar::on_pixel_sample_changed(
     const cbuspp::value<std::optional<core::pixel_sample>>& value)
@@ -87,28 +95,43 @@ void status_bar::on_pixel_sample_changed(
 
 void status_bar::on_status_message(const cbuspp::value<std::string>& value)
 {
-    showMessage(QString::fromStdString(*value), 5000); // 限时反馈,不扰基线
+    last_info_ = QString::fromStdString(*value); // 反馈成为无会话基线(保持到下一条)
+    showMessage(last_info_);
+    if (!session_tip_.isEmpty())
+        revert_timer_->start(6000); // 会话中:短暂显示后回落会话提示
 }
 
 void status_bar::on_error_occurred(const cbuspp::value<common::error&>& value)
 {
-    showMessage(QString::fromUtf8((*value).message().data(),
-                    static_cast<qsizetype>((*value).message().size())),
-        8000); // 错误多驻留片刻
+    last_info_ = QString::fromUtf8((*value).message().data(),
+        static_cast<qsizetype>((*value).message().size()));
+    showMessage(last_info_);
+    if (!session_tip_.isEmpty())
+        revert_timer_->start(8000); // 错误多驻留片刻
 }
 
 void status_bar::on_tool_session_started(const QString& tip)
 {
     session_tip_ = tip;
-    showMessage(tip); // 超时 0 = 常驻,直至会话结束清除
+    revert_timer_->stop();
+    showMessage(tip); // 会话提示即基线:常驻至会话结束
 }
 
 void status_bar::on_tool_session_ended(const cbuspp::value<core::view_mode>&)
 {
-    // 仅当消息区仍显示本会话提示时才清(限时反馈/错误在位则不动)
-    if (!session_tip_.isEmpty() && currentMessage() == session_tip_)
-        clearMessage();
     session_tip_.clear();
+    revert_timer_->stop();
+    show_baseline(); // 回落:最近一条反馈(没有则清屏)
+}
+
+void status_bar::show_baseline()
+{
+    if (!session_tip_.isEmpty())
+        showMessage(session_tip_);
+    else if (!last_info_.isEmpty())
+        showMessage(last_info_);
+    else
+        clearMessage();
 }
 
 }

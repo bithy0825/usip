@@ -148,7 +148,7 @@ void menu_bar::setup_connections()
             .sync();
         if (auto r = core::config::global()->set<bool>("pseudocolor.zero_is_black", checked);
             !r) {
-            common::log_warn("set pseudocolor.zero_is_black failed: {}", r.error());
+            common::log_warn("config: failed to set pseudocolor.zero_is_black: {}", r.error());
         }
     });
 
@@ -156,7 +156,7 @@ void menu_bar::setup_connections()
     connect(language_group_, &QActionGroup::triggered, this, [this](QAction* action) {
         const auto lang = action->data().toString().toStdString();
         if (auto r = core::config::global()->set<std::string>("ui.language", lang); !r) {
-            common::log_warn("set ui.language failed: {}", r.error());
+            common::log_warn("config: failed to set ui.language: {}", r.error());
             return;
         }
         bus_.post<core::event::status_message>(cbuspp::value<std::string> {
@@ -186,7 +186,7 @@ void menu_bar::add_recent_file(const std::filesystem::path& path)
     }
 
     if (auto r = core::config::global()->set("file.recent_files", recent_files); !r) {
-        common::log_warn("add_recent_file: {}", r.error());
+        common::log_warn("config: failed to update recent files: {}", r.error());
     }
 }
 
@@ -196,6 +196,7 @@ void menu_bar::open_recent_file(const std::filesystem::path& path)
     if (!std::filesystem::exists(path, ec)) {
         auto err = common::error::make(common::errc::not_found,
             "file no longer exists: {}", common::path_to_utf8(path));
+        common::log_error("open recent failed: {}", err);
         bus_.post<core::event::error_occurred>(
                 cbuspp::value<common::error&> { err })
             .sync();
@@ -203,7 +204,7 @@ void menu_bar::open_recent_file(const std::filesystem::path& path)
         auto recent_files = core::config::global()->get<std::vector<std::string>>("file.recent_files");
         std::erase(recent_files, common::path_to_utf8(path));
         if (auto r = core::config::global()->set("file.recent_files", recent_files); !r) {
-            common::log_warn("open_recent_file: {}", r.error());
+            common::log_warn("config: failed to update recent files: {}", r.error());
         }
         update_recent_menu();
         return;
@@ -239,7 +240,7 @@ void menu_bar::update_recent_menu()
     auto* clear = recent_->addAction(tr("&Clear Recent Files"));
     connect(clear, &QAction::triggered, this, [this]() {
         if (auto r = core::config::global()->set("file.recent_files", std::vector<std::string> { }); !r) {
-            common::log_warn("update_recent_menu: {}", r.error());
+            common::log_warn("config: failed to update recent files: {}", r.error());
         }
         update_recent_menu();
     });

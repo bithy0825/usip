@@ -27,6 +27,7 @@
 
 #include "config.hpp"
 #include "event.hpp"
+#include "logger.hpp"
 
 namespace usip::ui {
 namespace {
@@ -433,6 +434,8 @@ void canvas::on_tool_result_applied()
     if (threshold_tool_.active()) { // 阈值:仅落盘主页,secondary 仅预览语义
         if (auto r = threshold_tool_.apply(); r) {
             if (const auto page = page_.lock()) {
+                common::log_debug("threshold applied: range [{}, {}], page {}",
+                    r->primary.range.first, r->primary.range.second, page->info.id.to_string());
                 page->mask = std::move(r->primary);
                 l3_img_ = { }; // 持久 mask 内容变
             } // 页已失效:结果丢弃(副页本就仅预览)
@@ -442,6 +445,8 @@ void canvas::on_tool_result_applied()
     } else if (annotation_tool_.active()) {
         if (auto r = annotation_tool_.apply(); r) {
             if (const auto page = page_.lock()) {
+                common::log_debug("annotations applied: {} line(s), page {}",
+                    r->annotations.size(), page->info.id.to_string());
                 // 落盘时盖所属文档当前 step 快照(权威值;与工具内快照一致,防漂移)
                 if (const auto doc = doc_.lock())
                     for (auto& a : r->annotations)
@@ -462,6 +467,8 @@ void canvas::on_tool_result_applied()
         if (auto r = roi_tool_.apply(); r) {
             // 空结果(会话内未落任何形状)不落盘
             if (const auto page = page_.lock(); page && !r->region.path.empty()) {
+                common::log_debug("roi applied: {} subpath(s), page {}", r->region.path.size(),
+                    page->info.id.to_string());
                 page->rois.push_back(std::move(r->region));
                 bus_.post<core::event::page_rois_changed>(
                     cbuspp::value<std::shared_ptr<core::page>> { page })
@@ -504,6 +511,7 @@ void canvas::on_tool_result_canceled()
     }
 
     // 统一出口:cancel 已处理(含拒绝路径的按钮回落)→ 广播"会话结束 + 当前模式"
+    common::log_debug("tool session canceled");
     bus_.post<core::event::tool_session_ended>(
         cbuspp::value<core::view_mode> { options_.mode })
         .sync();
@@ -748,6 +756,7 @@ auto canvas::sample_gray(const core::page& page, const QPoint& disp) -> std::opt
 
 void canvas::post_error(common::error& err)
 {
+    common::log_error("{}", err); // 事件与日志同源:每个 error_occurred 恰好一条
     bus_.post<core::event::error_occurred>(cbuspp::value<common::error&> { err }).sync();
 }
 

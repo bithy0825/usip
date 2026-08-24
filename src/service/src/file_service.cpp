@@ -1,6 +1,7 @@
 #include "file_service.hpp"
 #include "config.hpp"
 #include "event.hpp"
+#include "logger.hpp"
 #include "platform/system.hpp"
 #include "utility.hpp"
 
@@ -54,6 +55,7 @@ void file_service::on_file_open_requested()
     if (!result) {
         if (result.error().code() != common::errc::cancelled) {
             auto err = result.error();
+            common::log_error("file open dialog failed: {}", err);
             bus_.post<core::event::error_occurred>(
                     cbuspp::value<common::error&> { err })
                 .sync();
@@ -61,11 +63,11 @@ void file_service::on_file_open_requested()
         return;
     }
 
-    if (result.value().empty()) {
+    if (result.value().empty())
         return;
-    }
 
     const auto& path = result.value().front();
+    common::log_info("file selected: '{}'", common::path_to_utf8(path));
     bus_.post<core::event::file_selected>(
             cbuspp::value<std::filesystem::path> { path })
         .with_trace_id(core::event::trace_id::file_service)

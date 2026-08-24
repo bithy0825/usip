@@ -15,7 +15,7 @@ namespace usip::common {
 
 struct log_config {
     std::string name { "usip" };
-    std::string pattern { "[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] [%s:%#] %v" };
+    std::string pattern { "[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] [t:%t] [%s:%#] %v" };
     spdlog::level::level_enum level { spdlog::level::info };
 
     bool to_console { true };
