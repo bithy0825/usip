@@ -123,6 +123,7 @@ void hist_dock::setup_ui()
     layout->setColumnStretch(4, 0);
 
     setWidget(container);
+    setMinimumHeight(320);
 }
 
 void hist_dock::setup_subscriptions()
