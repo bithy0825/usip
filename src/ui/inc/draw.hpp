@@ -85,8 +85,8 @@ void draw(QPainter&, const core::page& subject, const core::page* compare,
 
 // 标注矢量渲染(L5 持久层与画布临时层共用):经 painter 现有变换映射到屏幕
 // 坐标后直绘,不用层缓存(量少,缩放平移零重建)。样式:等距虚线(4:3,
-// 线宽/线色走 opts)+ 端点圆点 + 半透明黑底药丸标签,尺寸屏幕恒定;
-// ghost=true 整体降透明度(拖拽中的草稿)
+// 线宽/线色/字号走 opts)+ 端点圆点 + 黑描边文字标签(隔离穿过文字的虚线段,
+// 不遮挡图像数据),尺寸屏幕恒定; ghost=true 整体降透明度(拖拽中的草稿)
 void draw_annotations(QPainter& painter, std::span<const core::annotation> annotations,
     const options& opts, bool ghost = false);
 

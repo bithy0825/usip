@@ -389,12 +389,22 @@ void draw_annotations(QPainter& painter, std::span<const core::annotation> annot
         if (a.label.empty())
             continue;
 
-        // 标签:线中点上方纯文字(无背景,不遮挡图像数据)
+        // 标签:线中点上方;黑描边隔离穿过文字的虚线段,避免字形误读(如 3↔8),
+        // 不遮挡图像数据。ghost 时描边随线色同步降透明度
         const QString text = QString::fromStdString(a.label);
         const QPoint mid { static_cast<int>((p1.x() + p2.x()) / 2.0),
             static_cast<int>((p1.y() + p2.y()) / 2.0) };
-        painter.setPen(line_color);
-        painter.drawText(mid.x() - fm.horizontalAdvance(text) / 2, mid.y() - 10, text);
+        QPainterPath text_path;
+        text_path.addText(
+            QPointF(mid.x() - fm.horizontalAdvance(text) / 2.0, mid.y() - 10), font, text);
+        QPen halo_pen { QColor { 0, 0, 0, line_color.alpha() }, 3.0 };
+        halo_pen.setJoinStyle(Qt::PenJoinStyle::RoundJoin); // 锐角字形不出尖刺
+        painter.setPen(halo_pen);
+        painter.setBrush(Qt::NoBrush);
+        painter.drawPath(text_path); // 第一遍:黑描边(字形两侧各 1.5px)
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(line_color);
+        painter.drawPath(text_path); // 第二遍:线色填充恢复字形原粗细,黑边只剩外侧半宽
     }
     painter.restore();
 }
