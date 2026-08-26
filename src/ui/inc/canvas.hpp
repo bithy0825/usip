@@ -26,6 +26,7 @@
 
 #include <memory>
 
+#include <QCursor>
 #include <QWidget>
 
 #include "annotation_tool.hpp"
@@ -161,6 +162,12 @@ private:
     void draw_temp_annotations(QPainter& painter);
     // L6:框选工具临时预览(累积路径 + 拖拽草稿;矢量直绘,无缓存)
     void draw_temp_rois(QPainter& painter);
+    // 会话期光标:十字准线 + 右下角运算符号(旧版 usip0.12.0 交互同款);
+    // 会话开始与数字键 1-4 切换时调用,会话结束由各出口 unsetCursor
+    void apply_op_cursor();
+    // 构造会话光标:透明底十字准线(白缘黑芯),右下象限绘运算符号
+    // (白描边黑填充;DPR×2 保高分屏清晰;热点 = 十字中心)
+    static auto make_op_cursor(roi_op op) -> QCursor;
     // 蚂蚁线是否在动(任一可见页有选区,或框选会话进行中)
     [[nodiscard]] auto ants_animated() const -> bool;
     // 屏幕 → 图像像素(标注手势;origin:split 右半 = seam,其余 0);端点钳制在图像范围内

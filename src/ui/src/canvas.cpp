@@ -6,12 +6,15 @@
 #include "canvas.hpp"
 #include "orient.hpp"
 
+#include <QCursor>
 #include <QInputDialog>
+#include <QPainterPath>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
 #include <QPalette>
+#include <QPixmap>
 #include <QResizeEvent>
 #include <QSlider>
 #include <QTimer>
@@ -489,6 +492,7 @@ void canvas::on_tool_result_applied()
         }
         roi_dragging_ = false;
         roi_right_armed_ = false;
+        unsetCursor();
     }
 
     // 统一出口:apply 已处理(含无会话的误触)→ 广播"会话结束 + 当前模式"
@@ -511,6 +515,7 @@ void canvas::on_tool_result_canceled()
         roi_tool_.cancel();
         roi_dragging_ = false;
         roi_right_armed_ = false;
+        unsetCursor();
     }
 
     // 统一出口:cancel 已处理(含拒绝路径的按钮回落)→ 广播"会话结束 + 当前模式"
@@ -590,6 +595,7 @@ void canvas::begin_roi_session(roi_shape shape)
         return;
     }
     setFocus(); // 数字键 1-4(运算模式)经键盘事件流入画布
+    apply_op_cursor(); // 会话期光标:十字准线 + 运算符号(随会话结束 unsetCursor)
     update(); // L6 进入框选预览态(悬停连线预览:鼠标追踪常驻,无需开关)
 }
 
@@ -876,6 +882,7 @@ void canvas::cancel_roi_session()
     roi_tool_.cancel();
     roi_dragging_ = false;
     roi_right_armed_ = false;
+    unsetCursor();
     // 广播 canceled:侧边栏按钮回落与选项页复位(回流时工具已取消,无递归)
     bus_.post<core::event::tool_result_canceled>().sync();
     update();
@@ -905,6 +912,80 @@ void canvas::draw_temp_rois(QPainter& painter)
         painter, roi_tool_.preview(), roi_tool_.shape(), roi_tool_.draft(), color);
     if (roi_tool_.shape() == roi_shape::polygon) // 多边形:顶点 + 悬停连线预览
         draw_session_poly(painter, roi_tool_.poly_draft(), roi_tool_.poly_hover(), color);
+}
+
+// 会话光标(32×32 逻辑 px,DPR×2 保高分屏清晰;热点 = 十字中心):十字准线
+// 与右下象限运算符号均为纯矢量笔画,同一描法 —— 白缘垫底 + 黑芯压顶,线宽
+// 完全一致,深浅底图皆可辨(旧版仅 1px 双色线 + 纯黑字符,深底下不够明显)
+auto canvas::make_op_cursor(roi_op op) -> QCursor
+{
+    // 逻辑 32×32:DPR×2 → 设备须 64×64(QPainter 按逻辑坐标作画;尺寸给错
+    // 会把逻辑空间砍半,准线/符号全部画出界)
+    constexpr int side = 32, mid = side / 2;
+    QPixmap pixmap { side * 2, side * 2 };
+    pixmap.setDevicePixelRatio(2.0);
+    pixmap.fill(Qt::transparent);
+
+    QPainter painter { &pixmap };
+    painter.setRenderHint(QPainter::Antialiasing, true);
+
+    painter.setPen(QPen { QColor { 255, 255, 255, 230 }, 3.0 }); // 准线白缘
+    painter.drawLine(mid, 1, mid, side - 1);
+    painter.drawLine(1, mid, side - 1, mid);
+    painter.setPen(QPen { Qt::black, 1.4 }); // 准线黑芯
+    painter.drawLine(mid, 1, mid, side - 1);
+    painter.drawLine(1, mid, side - 1, mid);
+
+    // 运算符号:第四象限(中心 o)纯矢量笔画;比例尺 —— 旧并集臂长 e = 1:
+    // ∪/∩ 为椭圆弧 rx 0.6e、ry 0.8e(并 = 交旋转 180°);− 横线 0.8e(纵向 0);
+    // ⊕ 圆半径 0.8e。与准线同款"白缘垫底 + 黑芯压顶",线宽完全一致
+    constexpr QPointF o { 24.0, 24.0 };
+    constexpr qreal e = 6.0;
+    QPainterPath shape;
+    switch (op) {
+    case roi_op::union_: { // 并:∪(下半椭圆弧;圆心上移 ry/2 使包围盒居中)
+        constexpr qreal rx = e * 0.6, ry = e * 0.8;
+        const QRectF box { o.x() - rx, o.y() - ry * 1.5, 2 * rx, 2 * ry };
+        shape.arcMoveTo(box, 180.0); // 180° = 九点钟,正向 180° → 下半圆
+        shape.arcTo(box, 180.0, 180.0);
+        break;
+    }
+    case roi_op::intersection: { // 交:∩(并旋转 180°;圆心下移 ry/2)
+        constexpr qreal rx = e * 0.6, ry = e * 0.8;
+        const QRectF box { o.x() - rx, o.y() - ry / 2.0, 2 * rx, 2 * ry };
+        shape.arcMoveTo(box, 0.0); // 0° = 三点钟,正向逆时针 180° → 上半圆
+        shape.arcTo(box, 0.0, 180.0);
+        break;
+    }
+    case roi_op::difference: // 差:−(横向 0.8e,纵向 0)
+        shape.moveTo(o.x() - e * 0.8, o.y());
+        shape.lineTo(o.x() + e * 0.8, o.y());
+        break;
+    case roi_op::xor_: { // 异或:⊕(横纵均 0.8e;a:十字臂长,收在圆内)
+        constexpr qreal rc = e * 0.8, a = rc * 0.62;
+        shape.addEllipse(o, rc, rc);
+        shape.moveTo(o.x(), o.y() - a);
+        shape.lineTo(o.x(), o.y() + a);
+        shape.moveTo(o.x() - a, o.y());
+        shape.lineTo(o.x() + a, o.y());
+        break;
+    }
+    }
+    painter.setPen(QPen { QColor { 255, 255, 255, 230 }, 3.0, Qt::SolidLine,
+        Qt::RoundCap, Qt::RoundJoin });
+    painter.setBrush(Qt::NoBrush);
+    painter.drawPath(shape); // 白缘(圆头/圆接头)
+    painter.setPen(QPen { Qt::black, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin });
+    painter.drawPath(shape); // 黑芯
+
+    return QCursor { pixmap, mid, mid };
+}
+
+// 会话开始/运算模式切换时调用:光标随当前 op 即时重建(32×32 直绘成本可忽略,
+// 故不缓存)
+void canvas::apply_op_cursor()
+{
+    setCursor(make_op_cursor(roi_tool_.op()));
 }
 
 auto canvas::ants_animated() const -> bool
@@ -1344,6 +1425,7 @@ void canvas::keyPressEvent(QKeyEvent* event)
             QWidget::keyPressEvent(event);
             return;
         }
+        apply_op_cursor(); // 光标符号随运算模式即时切换
         update();
         event->accept();
         return;
