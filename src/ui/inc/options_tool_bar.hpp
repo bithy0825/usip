@@ -169,6 +169,7 @@ private:
 private:
     options_tool_bar& opt_tool_bar_;
 
+    QSpinBox* font_size_ { nullptr };
     QSpinBox* line_width_ { nullptr };
     QToolButton* color_ { nullptr };
     QSlider* opacity_ { nullptr };

@@ -112,9 +112,10 @@ private:
     // 框选会话公共入口:页校验 → 会话排他 → exec(形状) → 抢占键盘焦点
     // (多边形额外开 mouse tracking:悬停连线预览)
     void begin_roi_session(roi_shape shape);
-    // L5 标注参数(线宽/线色改即时重绘)
+    // L5 标注参数(线宽/线色/字号改即时重绘)
     void on_measure_line_width_changed(const cbuspp::value<int>& value);
     void on_measure_line_color_changed(const cbuspp::value<QColor>& value);
+    void on_measure_font_size_changed(const cbuspp::value<int>& value);
     // 采集步长(写 document.step,全文档标注失效;会话中顺带清主副两页并重算临时标签)
     void on_step_x_changed(const cbuspp::value<double>& value);
     void on_step_y_changed(const cbuspp::value<double>& value);

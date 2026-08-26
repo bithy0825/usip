@@ -461,6 +461,12 @@ void measure_options::setup_ui()
 {
     setMovable(false);
 
+    auto* size_label = new QLabel(tr("Font Size"), this);
+    font_size_ = new QSpinBox(this);
+    font_size_->setRange(6, 36);
+    font_size_->setValue(core::config::global()->get<int>("measure.font_size"));
+    font_size_->setToolTip(tr("Measurement label font size"));
+
     auto* width_label = new QLabel(tr("Line Width"), this);
     line_width_ = new QSpinBox(this);
     line_width_->setRange(1, 10);
@@ -472,6 +478,8 @@ void measure_options::setup_ui()
     color_->setIcon(make_mask_swatch(color.isValid() ? color : QColor(Qt::green), devicePixelRatioF()));
     color_->setToolTip(tr("Line color"));
 
+    addWidget(size_label);
+    addWidget(font_size_);
     addWidget(width_label);
     addWidget(line_width_);
     addWidget(color_label);
@@ -488,6 +496,11 @@ void measure_options::setup_subscriptions() { }
 void measure_options::setup_connections()
 {
     auto reg = core::config::global();
+
+    connect(font_size_, &QSpinBox::valueChanged, this, [this, reg](int value) {
+        bus_.post<core::event::measure_font_size_changed>(cbuspp::value<int>(value)).sync();
+        [[maybe_unused]] auto res = reg->set<int>("measure.font_size", value);
+    });
 
     connect(line_width_, &QSpinBox::valueChanged, this, [this, reg](int value) {
         bus_.post<core::event::measure_line_width_changed>(cbuspp::value<int>(value)).sync();

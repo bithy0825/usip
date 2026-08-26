@@ -365,7 +365,7 @@ void draw_annotations(QPainter& painter, std::span<const core::annotation> annot
     const QPen dot_pen { QColor { line_color.darker(260) }, 1.0 };
 
     QFont font = painter.font();
-    font.setPointSize(9);
+    font.setPointSize(opts.font_size);
     font.setBold(true);
     painter.setFont(font);
     const QFontMetrics fm { font };

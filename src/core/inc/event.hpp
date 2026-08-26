@@ -80,6 +80,7 @@ namespace event {
 
     CBUSPP_EVENT(measure_line_width_changed, "measure_line_width.changed", int);
     CBUSPP_EVENT(measure_line_color_changed, "measure_line_color.changed", QColor);
+    CBUSPP_EVENT(measure_font_size_changed, "measure_font_size.changed", int);
 
     // 采集步长(mm/像素,逐轴):写 document.step,使当前文档全部页的标注失效
     CBUSPP_EVENT(step_x_changed, "step.x.changed", double);

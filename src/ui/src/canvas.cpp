@@ -48,6 +48,7 @@ namespace {
         opts.line_width = cfg->get<int>("measure.line_width");
         opts.line_color
             = QColor(QString::fromStdString(cfg->get<std::string>("measure.line_color")));
+        opts.font_size = cfg->get<int>("measure.font_size");
         return opts;
     }
 
@@ -124,6 +125,8 @@ void canvas::setup_subscriptions()
         .call(*this, &canvas::on_measure_line_width_changed);
     bus_.on<core::event::measure_line_color_changed>()
         .call(*this, &canvas::on_measure_line_color_changed);
+    bus_.on<core::event::measure_font_size_changed>()
+        .call(*this, &canvas::on_measure_font_size_changed);
 }
 
 void canvas::setup_connections()
@@ -599,6 +602,12 @@ void canvas::on_measure_line_width_changed(const cbuspp::value<int>& value)
 void canvas::on_measure_line_color_changed(const cbuspp::value<QColor>& value)
 {
     options_.line_color = *value;
+    update();
+}
+
+void canvas::on_measure_font_size_changed(const cbuspp::value<int>& value)
+{
+    options_.font_size = *value;
     update();
 }
 

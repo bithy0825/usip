@@ -386,6 +386,16 @@
     <name>usip::ui::measure_options</name>
     <message>
         <location filename="../../src/ui/src/options_tool_bar.cpp" line="452" />
+        <source>Font Size</source>
+        <translation>字体大小</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/src/options_tool_bar.cpp" line="457" />
+        <source>Measurement label font size</source>
+        <translation>标注标签字体大小</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/src/options_tool_bar.cpp" line="457" />
         <source>Line Width</source>
         <translation>线宽</translation>
     </message>

@@ -60,6 +60,7 @@ struct options {
     bool annotation_visible { true };
     int line_width { 2 };
     QColor line_color { "#00FF00" };
+    int font_size { 9 }; // 标签字号(pt,屏幕空间)
     // L6:临时(暂不实现)
     // L2 highlight 着色
     QColor highlight_color { "#FFFF00" };

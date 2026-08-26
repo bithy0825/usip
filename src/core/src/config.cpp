@@ -302,6 +302,8 @@ void register_builtin_settings(settings_registry& reg)
     reg.add<int>("measure.line_width", 2, "measurement line width")
         .range(1, 10);
     reg.add<std::string>("measure.line_color", "#00FF00", "measurement line color");
+    reg.add<int>("measure.font_size", 9, "measurement label font size (pt)")
+        .range(6, 36);
 }
 
 } // namespace usip::core
