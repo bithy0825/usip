@@ -109,7 +109,7 @@ auto annotation_tool::label_of(const std::pair<QPointF, QPointF>& line) const ->
 {
     const auto dx = static_cast<double>(line.second.x() - line.first.x()) * step_.first;
     const auto dy = static_cast<double>(line.second.y() - line.first.y()) * step_.second;
-    return std::format("{:.4f} mm", std::hypot(dx, dy));
+    return std::format("{:.5f} mm", std::hypot(dx, dy));
 }
 
 void annotation_tool::release() noexcept

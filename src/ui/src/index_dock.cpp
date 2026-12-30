@@ -137,11 +137,11 @@ void index_dock::setup_ui()
     doc_ = new QComboBox(container);
     x_step_ = new QDoubleSpinBox(container);
     y_step_ = new QDoubleSpinBox(container);
-    for (auto* step : { x_step_, y_step_ }) { // mm/像素:初值 1.00,范围 [0.01,100.0],步进 0.25
-        step->setDecimals(2);
-        step->setRange(0.01, 100.0);
+    for (auto* step : { x_step_, y_step_ }) { // mm/像素:初值 1.0000,范围 [0.0001,100.0],步进 0.25
+        step->setDecimals(4);
+        step->setRange(0.0001, 100.0);
         step->setSingleStep(0.25);
-        step->setValue(1.00);
+        step->setValue(1.0000);
     }
     stacked_ = new QStackedWidget(container);
     empty_ = make_table(container);
