@@ -91,6 +91,11 @@
         <translation>画布截图(当前视图)</translation>
     </message>
     <message>
+        <location filename="../../src/ui/src/export_dialog.cpp" line="94" />
+        <source>Image Data (Grayscale)</source>
+        <translation>图像数据(灰度)</translation>
+    </message>
+    <message>
         <location filename="../../src/ui/src/export_dialog.cpp" line="57" />
         <source>Image Data (Pseudocolor)</source>
         <translation>图像数据(伪彩)</translation>

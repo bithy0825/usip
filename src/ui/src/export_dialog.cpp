@@ -19,6 +19,8 @@
 #include <tiffio.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <format>
 #include <ranges>
 #include <string>
@@ -30,6 +32,40 @@
 #include "utility.hpp"
 
 namespace usip::ui {
+namespace {
+
+// 灰度页 → 8 位灰度:Grayscale8 直返;Grayscale16 按量程(缺省全量程)压
+// 8 位,带 clamp(与伪彩导出同口径;不施 orient/反相,保持存储像素)
+[[nodiscard]] auto gray8(const QImage& image,
+    const std::optional<std::pair<double, double>>& range16) -> QImage
+{
+    if (image.format() == QImage::Format_Grayscale8)
+        return image;
+    if (image.format() != QImage::Format_Grayscale16)
+        return { };
+
+    auto [lo, hi] = range16.value_or(std::pair { 0.0, 65535.0 });
+    if (!(hi > lo))
+        hi = lo + 1.0; // 退化量程(hist min==max 等):全部落 0
+    const auto scale = 255.0 / (hi - lo);
+
+    QImage out { image.size(), QImage::Format_Grayscale8 };
+    if (out.isNull()) // 尺寸过大分配失败
+        return { };
+    out.setDevicePixelRatio(image.devicePixelRatio());
+
+    for (int y = 0; y < image.height(); ++y) {
+        const auto* src = reinterpret_cast<const std::uint16_t*>(image.constScanLine(y));
+        auto* dst = out.scanLine(y);
+        for (int x = 0; x < image.width(); ++x) {
+            const auto v = (static_cast<double>(src[x]) - lo) * scale;
+            dst[x] = static_cast<uchar>(std::clamp(std::lround(v), 0L, 255L));
+        }
+    }
+    return out;
+}
+
+} // namespace
 
 export_dialog::export_dialog(cbuspp::bus<common::executor>& bus,
     std::shared_ptr<core::document> doc, QWidget* canvas, QWidget* parent)
@@ -55,11 +91,14 @@ void export_dialog::setup_ui()
     auto* content_layout = new QVBoxLayout(content_box);
     content_group_ = new QButtonGroup(this);
     screenshot_radio_ = new QRadioButton(tr("Canvas Screenshot (Current View)"), content_box);
+    grayscale_radio_ = new QRadioButton(tr("Image Data (Grayscale)"), content_box);
     image_data_radio_ = new QRadioButton(tr("Image Data (Pseudocolor)"), content_box);
     content_group_->addButton(screenshot_radio_, static_cast<int>(content_type::canvas_screenshot));
+    content_group_->addButton(grayscale_radio_, static_cast<int>(content_type::image_data_grayscale));
     content_group_->addButton(image_data_radio_, static_cast<int>(content_type::image_data_pseudocolor));
     image_data_radio_->setChecked(true);
     content_layout->addWidget(screenshot_radio_);
+    content_layout->addWidget(grayscale_radio_);
     content_layout->addWidget(image_data_radio_);
     root->addWidget(content_box);
 
@@ -100,12 +139,16 @@ void export_dialog::setup_ui()
 
     connect(export_button, &QPushButton::clicked, this, &export_dialog::do_export);
     connect(cancel_button, &QPushButton::clicked, this, &QDialog::reject);
-    // 截图只取当前视图:页域恒为当前页
+    // 内容联动:截图只取当前视图(页域恒当前页);灰度项语义即灰度 PNG,
+    // 自动选 PNG(格式仍可手动改)
     connect(content_group_, &QButtonGroup::idClicked, this, [this](int id) {
         const bool screenshot = id == static_cast<int>(content_type::canvas_screenshot);
         all_pages_radio_->setEnabled(!screenshot);
         if (screenshot)
             current_page_radio_->setChecked(true);
+        if (id == static_cast<int>(content_type::image_data_grayscale))
+            format_combo_->setCurrentIndex(
+                format_combo_->findData(static_cast<int>(export_format::png)));
     });
 }
 
@@ -115,6 +158,7 @@ void export_dialog::do_export()
     const auto scope = static_cast<page_scope>(scope_group_->checkedId());
     const auto content = static_cast<content_type>(content_group_->checkedId());
     const bool screenshot = content == content_type::canvas_screenshot;
+    const bool grayscale = content == content_type::image_data_grayscale;
 
     if (!screenshot && !doc_) { // 数据导出须先开文档
         common::log_warn("export rejected: no document is open");
@@ -140,10 +184,16 @@ void export_dialog::do_export()
     }();
     const auto filter = ext.isEmpty() ? QString() : tr("%1 Files (*%2)").arg(ext.mid(1).toUpper(), ext);
 
+    const auto suffix = [screenshot, grayscale] {
+        if (screenshot)
+            return QStringLiteral("_screenshot");
+        return grayscale ? QStringLiteral("_gray") : QStringLiteral("_export");
+    }();
+
     const QString stem = doc_
         ? QString::fromStdString(common::path_to_utf8(doc_->info.path.stem()))
         : QStringLiteral("usip");
-    const QString default_name = stem + (screenshot ? QStringLiteral("_screenshot") : QStringLiteral("_export")) + ext;
+    const QString default_name = stem + suffix + ext;
 
     QString path = QFileDialog::getSaveFileName(this, tr("Export"), default_name, filter);
     if (path.isEmpty())
@@ -151,16 +201,16 @@ void export_dialog::do_export()
     if (!path.endsWith(ext, Qt::CaseInsensitive))
         path += ext;
 
-    // 图像集合:截图 = 当前视图抓取;数据 = 当前页或全部页伪彩
+    // 图像集合:截图 = 当前视图抓取;数据 = 当前页或全部页(伪彩/灰度)
     std::vector<QImage> images;
     if (screenshot) {
         images.push_back(canvas_->grab().toImage());
     } else if (scope == page_scope::current_page) {
         if (const auto it = doc_->pages.find(doc_->active_page); it != doc_->pages.end())
-            images.push_back(page_image(*it->second));
+            images.push_back(page_image(*it->second, grayscale));
     } else {
         for (const auto& page : ordered_pages())
-            images.push_back(page_image(*page));
+            images.push_back(page_image(*page, grayscale));
     }
     if (images.empty() || std::ranges::all_of(images, &QImage::isNull)) {
         common::log_warn("export rejected: nothing to export ('{}')", path.toUtf8().toStdString());
@@ -216,12 +266,14 @@ void export_dialog::do_export()
     accept();
 }
 
-auto export_dialog::page_image(const core::page& page) -> QImage
+auto export_dialog::page_image(const core::page& page, bool grayscale) -> QImage
 {
     if (core::pseudocolorable(page.image.format())) {
         std::optional<std::pair<double, double>> range; // 16 位按 hist 量程(同 L1)
         if (const auto& hist = page.info.hist; hist && !hist->range_min.empty())
             range = std::pair { hist->range_min.front(), hist->range_max.front() };
+        if (grayscale) // 灰度项:同量程压 8 位,不查色表
+            return gray8(page.image, range);
         const auto* cfg = core::config::global();
         const auto lut = core::make_color_lut(
             core::colormap_from_string(cfg->get<std::string>("pseudocolor.colormap"))
@@ -230,7 +282,9 @@ auto export_dialog::page_image(const core::page& page) -> QImage
         if (QImage colored = core::colorize(page.image, lut, range); !colored.isNull())
             return colored;
     }
-    return page.image.convertToFormat(QImage::Format_RGBA8888); // 彩色页:原样
+    // 彩色页:伪彩原样;灰度项转灰度(亮度)
+    return page.image.convertToFormat(
+        grayscale ? QImage::Format_Grayscale8 : QImage::Format_RGBA8888);
 }
 
 auto export_dialog::ordered_pages() const -> std::vector<std::shared_ptr<core::page>>

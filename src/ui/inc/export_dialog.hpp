@@ -3,10 +3,11 @@
 // ==============================================================================
 // export_dialog.hpp — 高级导出(旧版 ExportDialog 的新架构移植)
 //
-// 内容:画布截图(当前视图)/ 图像数据(伪彩);页域:当前页 / 全部页(截图
-// 恒当前页);格式:TIFF(多页)/ PNG / BMP / SVG / PDF(多页)。伪彩走
-// core::colorize(配置当前 colormap 与 zero_is_black,16 位按 hist 量程归一
-// 化,与 L1 渲染同口径);彩色页无伪彩语义,原样导出。
+// 内容:画布截图(当前视图)/ 图像数据(灰度)/ 图像数据(伪彩);页域:当前页 /
+// 全部页(截图恒当前页);格式:TIFF(多页)/ PNG / BMP / SVG / PDF(多页)。
+// 伪彩走 core::colorize(配置当前 colormap 与 zero_is_black,16 位按 hist 量程归一
+// 化,与 L1 渲染同口径);灰度项同量程压 8 位灰度、不查色表(彩色页转灰度);
+// 其余彩色页无伪彩语义,原样导出。
 // ==============================================================================
 
 #include <QDialog>
@@ -40,7 +41,11 @@ public:
     export_dialog& operator=(export_dialog&&) = delete;
 
 private:
-    enum class content_type : int { canvas_screenshot = 0, image_data_pseudocolor = 1 };
+    enum class content_type : int {
+        canvas_screenshot = 0,
+        image_data_grayscale = 1,
+        image_data_pseudocolor = 2
+    };
     enum class page_scope : int { current_page = 0, all_pages = 1 };
     enum class export_format : int { tiff = 0, png, bmp, svg, pdf };
 
@@ -48,8 +53,9 @@ private:
     void setup_ui();
     void do_export();
 
-    // 页 → 导出图:灰度页按当前配置伪彩化;彩色页原样转 RGBA8888
-    [[nodiscard]] static auto page_image(const core::page& page) -> QImage;
+    // 页 → 导出图:灰度页按内容伪彩化或压 8 位灰度(16 位按 hist 量程);
+    // 彩色页按内容原样转 RGBA8888 或转灰度
+    [[nodiscard]] static auto page_image(const core::page& page, bool grayscale) -> QImage;
     // 文档全部页按页序排列
     [[nodiscard]] auto ordered_pages() const -> std::vector<std::shared_ptr<core::page>>;
 
@@ -65,6 +71,7 @@ private:
 
     QButtonGroup* content_group_ { nullptr };
     QRadioButton* screenshot_radio_ { nullptr };
+    QRadioButton* grayscale_radio_ { nullptr };
     QRadioButton* image_data_radio_ { nullptr };
     QButtonGroup* scope_group_ { nullptr };
     QRadioButton* current_page_radio_ { nullptr };
